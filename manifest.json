@@ -1,10 +1,10 @@
 {
-  "name": "App Alimentacion",
-  "short_name": "Alimentacion",
+  "name": "App Alimentación Pro",
+  "short_name": "Alimentación",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f4f7f6",
-  "theme_color": "#4CAF50",
+  "background_color": "#09090d",
+  "theme_color": "#09090d",
   "icons": [
     {
       "src": "logo.png",
