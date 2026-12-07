@@ -1321,9 +1321,8 @@
 
                 <label>Modelo de Visión</label>
                 <select id="select-gemini-model">
-                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Recomendado — alta precisión)</option>
-                    <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Más rápido y liviano)</option>
-                    <option value="gemini-2.0-flash">Gemini 2.0 Flash (Alternativa)</option>
+                    <option value="gemini-3.8-flash">Gemini 3.8 Flash (Recomendado — actual)</option>
+                    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Más rápido y liviano)</option>
                 </select>
 
                 <span id="estado-gemini-key" class="text-remaining" style="margin-top:8px;">⚪ Sin API Key configurada en este dispositivo.</span>
@@ -2302,13 +2301,18 @@
     // GEMINI IA: CONFIGURACIÓN, ETIQUETAS Y FOTO AL PLATO
     // =========================================================================
     function cargarConfigIA() {
-        const key = localStorage.getItem(GEMINI_KEY_STORAGE) || '', mod = localStorage.getItem(GEMINI_MODEL_STORAGE) || 'gemini-2.5-flash';
-        if ($('input-gemini-key')) $('input-gemini-key').value = key;
-        if ($('select-gemini-model') && [...$('select-gemini-model').options].some(o => o.value === mod)) $('select-gemini-model').value = mod;
-        const lbl = $('estado-gemini-key');
-        if (lbl) {
-            lbl.innerText = key ? `🟢 API Key guardada en este dispositivo (${key.slice(0, 6)}...${key.slice(-4)}).` : '⚪ Sin API Key configurada en este dispositivo.';
-            lbl.style.color = key ? 'var(--exito)' : 'var(--texto-secundario)';
+    const key = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+    const guard = localStorage.getItem(GEMINI_MODEL_STORAGE) || '';
+    const sel = $('select-gemini-model');
+    const opciones = sel ? [...sel.options].map(o => o.value) : ['gemini-3.8-flash'];
+    const mod = opciones.includes(guard) ? guard : 'gemini-3.8-flash';
+    if (guard && guard !== mod) localStorage.setItem(GEMINI_MODEL_STORAGE, mod);
+    if ($('input-gemini-key')) $('input-gemini-key').value = key;
+    if (sel) sel.value = mod;
+    const lbl = $('estado-gemini-key');
+    if (lbl) {
+        lbl.innerText = key ? `🟢 API Key guardada en este dispositivo (${key.slice(0, 6)}...${key.slice(-4)}).` : '⚪ Sin API Key configurada en este dispositivo.';
+        lbl.style.color = key ? 'var(--exito)' : 'var(--texto-secundario)';
         }
     }
     window.guardarConfigIA = () => {
@@ -2340,26 +2344,29 @@
     }
 
     async function llamarGeminiJSON(apiKey, prompt, base64, mimeType) {
-        const pref = localStorage.getItem(GEMINI_MODEL_STORAGE) || 'gemini-2.5-flash';
-        const mods = [pref, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter((v, i, a) => a.indexOf(v) === i);
-        let lastErr = null;
-        for (const m of mods) {
-            try {
-                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } })
-                });
-                const j = await resp.json();
-                if (!resp.ok) { const e = new Error(j?.error?.message || `HTTP ${resp.status}`); e.status = resp.status; throw e; }
-                return JSON.parse((j?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim());
-            } catch (e) {
-                lastErr = e;
-                if (e.status === 404 || String(e.message).toLowerCase().includes('not found')) continue;
-                throw e;
-            }
+    const guard = localStorage.getItem(GEMINI_MODEL_STORAGE) || '';
+    const obsoletos = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    const pref = (!guard || obsoletos.includes(guard)) ? 'gemini-3.8-flash' : guard;
+    const mods = [pref, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter((v, i, a) => a.indexOf(v) === i);
+    let lastErr = null;
+    for (const m of mods) {
+        try {
+            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } })
+            });
+            const j = await resp.json();
+            if (!resp.ok) { const e = new Error(j?.error?.message || `HTTP ${resp.status}`); e.status = resp.status; throw e; }
+            return JSON.parse((j?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim());
+        } catch (e) {
+            lastErr = e;
+            const msg = String(e.message).toLowerCase();
+            if (e.status === 404 || msg.includes('not found') || msg.includes('no longer available')) continue;
+            throw e;
         }
-        throw lastErr || new Error("No se pudo conectar con Gemini.");
     }
+    throw lastErr || new Error("No se pudo conectar con Gemini.");
+}
 
     window.escanearEtiquetaConIA = async function(inputFile) {
         const file = inputFile.files?.[0]; inputFile.value = ''; if (!file) return;
