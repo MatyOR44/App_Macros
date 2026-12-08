@@ -767,15 +767,12 @@
                 <h2>📊 Totales del Día</h2>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 240px;">
-                        <label style="margin-top: 0;">Día de Pretemporada:</label>
-                        <select id="select-dia" onchange="actualizarDashboard()">
-                            <option value="1">Lunes (PRE-1 • Legs 2 + Campo 3 HIIT — Alto)</option>
-                            <option value="2">Martes (PRE-2 • Push 1 + LISS 60m — Bajo)</option>
-                            <option value="3">Miércoles (PRE-3 • Pull 2 + Ciclismo Z2 — Mod.)</option>
-                            <option value="4">Jueves (PRE-4 • Legs 1 + Campo 2 COD — Alto)</option>
-                            <option value="5">Viernes (PRE-5 • Push 2 + LISS 55m — Bajo)</option>
-                            <option value="6">Sábado (PRE-6 • Pull 1 + Campo 1 Vel. — Alto)</option>
-                            <option value="0">Domingo (OFF • Descanso Total)</option>
+                        <label style="margin-top: 0;">Tipo de Día (Hoy):</label>
+                        <select id="select-dia" onchange="cambiarTipoDia()">
+                            <option value="alto">🔥 Alto (Fuerza + Campo / Doble turno)</option>
+                            <option value="moderado">🚴 Moderado (Fuerza + Ciclismo Z2 / Partido)</option>
+                            <option value="bajo">🚶 Bajo (Fuerza + Caminata LISS)</option>
+                            <option value="off">🛋️ OFF (Descanso Total)</option>
                         </select>
                     </div>
                     <div style="flex: 1; min-width: 240px;">
@@ -884,10 +881,15 @@
             <!-- ADHERENCIA SEMANAL CON GRÁFICO CHART.JS -->
             <div class="card">
                 <h2>📈 Adherencia Semanal (Últimos 7 Días)</h2>
-                <div class="stats-grid" id="resumen-semanal-stats">
+                <div class="stats-grid" id="resumen-semanal-stats" style="grid-template-columns: repeat(2, 1fr);">
                     <div class="stat-box"><span>Prom. Kcal</span><strong id="stat-prom-kcal">--</strong></div>
                     <div class="stat-box"><span>Prom. Prot</span><strong id="stat-prom-prot">--</strong></div>
-                    <div class="stat-box"><span>Balance vs Meta</span><strong id="stat-prom-diff">--</strong></div>
+                    <div class="stat-box"><span>Vs. Meta (7d)</span><strong id="stat-prom-diff">--</strong></div>
+                    <div class="stat-box"><span>Balance Real (7d)</span><strong id="stat-balance-real">--</strong><small id="stat-balance-kg" style="display:block;font-size:10px;color:var(--texto-secundario);margin-top:2px;"></small></div>
+                </div>
+                <div style="display:flex; gap:6px; margin-bottom:6px;">
+                    <button type="button" id="btn-chart-kcal" class="chip-btn activo" style="flex:1; text-align:center;" onclick="cambiarModoGrafico('kcal')">🔥 Calorías</button>
+                    <button type="button" id="btn-chart-prot" class="chip-btn" style="flex:1; text-align:center;" onclick="cambiarModoGrafico('prot')">🥩 Proteínas</button>
                 </div>
                 <div class="grafico-contenedor">
                     <canvas id="chart-adherencia"></canvas>
@@ -909,12 +911,25 @@
                 </div>
 
                 <label>¿En qué comida lo ingeriste?</label>
-                <select id="select-comida">
+                <select id="select-comida" onchange="alCambiarComidaRegistro()">
                     <option value="desayuno">☕ Desayuno</option>
                     <option value="almuerzo">🍛 Almuerzo</option>
                     <option value="merienda">🍎 Merienda</option>
                     <option value="cena">🥩 Cena</option>
                 </select>
+
+                <!-- BARRA EN VIVO DE FALTANTES + ASISTENTE IA -->
+                <div id="barra-faltantes-comida" class="preview-box" style="flex-direction:column; align-items:stretch; gap:6px; margin-top:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span id="txt-faltantes-comida" style="font-size:11.5px; line-height:1.4;">Calculando faltantes...</span>
+                        <button type="button" class="btn-mini" style="flex-shrink:0; padding:6px 10px; font-size:11px; border-color:rgba(94,92,230,0.55); background:rgba(94,92,230,0.18); color:#C5C3FF;" onclick="toggleAsistenteIA()">✨ ¿Qué armo?</button>
+                    </div>
+                    <div id="panel-asistente-ia" class="oculto" style="border-top:1px dashed var(--glass-border); padding-top:8px;">
+                        <input type="text" id="input-extra-asistente" placeholder="Opcional: qué tenés a mano (Ej: huevo, pan, queso)" style="margin-top:0; padding:9px 11px; font-size:12.5px;">
+                        <button type="button" class="btn btn-purple" style="margin-top:8px; padding:10px; font-size:12.5px;" onclick="pedirIdeasComidaIA()">🤖 Sugerir 2 opciones con gramos exactos</button>
+                        <div id="resultado-asistente-ia" class="oculto" style="margin-top:10px; font-size:12.5px;"></div>
+                    </div>
+                </div>
 
                 <!-- PLANTILLAS RÁPIDAS (CARGAN INGREDIENTES EDITABLES POR SEPARADO) -->
                 <div id="bloque-plantillas-rapidas" class="oculto">
@@ -940,6 +955,15 @@
                 <div id="preview-alimento-seleccionado" class="preview-box oculto">
                     <span id="txt-preview-alimento"></span>
                     <button type="button" id="btn-toggle-fav-actual" class="btn-icon-sm" title="Marcar como favorito" onclick="toggleFavoritoActual()">☆</button>
+                </div>
+                <div id="barra-calc-inversa" class="oculto" style="margin-top:8px;">
+                    <span style="font-size:10.5px; color:var(--texto-secundario); font-weight:700; text-transform:uppercase; display:block; margin-bottom:5px;">🎯 Completar meta restante de esta comida:</span>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn-mini" style="flex:1; padding:7px 4px; font-size:11.5px; border-color:rgba(255,107,107,0.4); color:#FF9A9A;" onclick="completarMacroConAlimento('prot')">🎯 Prot</button>
+                        <button type="button" class="btn-mini" style="flex:1; padding:7px 4px; font-size:11.5px; border-color:rgba(77,163,255,0.4); color:#82C0FF;" onclick="completarMacroConAlimento('carb')">🎯 Carb</button>
+                        <button type="button" class="btn-mini" style="flex:1; padding:7px 4px; font-size:11.5px; border-color:rgba(255,209,102,0.4); color:#FFE08A;" onclick="completarMacroConAlimento('gras')">🎯 Gras</button>
+                        <button type="button" class="btn-mini" style="flex:1; padding:7px 4px; font-size:11.5px; border-color:rgba(94,92,230,0.5); color:#C5C3FF;" onclick="completarMacroConAlimento('leu')">🎯 2.5g Leu</button>
+                    </div>
                 </div>
 
                 <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px;">
@@ -1309,7 +1333,12 @@
                 </div>
                 <button type="button" class="btn btn-blue" onclick="guardarPerfil()">💾 Guardar y Recalcular Gasto</button>
             </div>
-
+            <div class="card">
+                <h3>📅 Semana Tipo (Auto-selección)</h3>
+                <p style="font-size: 12.5px; color: var(--texto-secundario); margin-top: 0;">Definí qué tipo de día se activa automáticamente cada mañana. Si cambiás tu rutina en el futuro, editalo acá sin tocar el código.</p>
+                <div id="grid-semana-tipo" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;"></div>
+                <button type="button" class="btn btn-blue" onclick="guardarSemanaTipo()">💾 Guardar Semana Tipo</button>
+            </div>
             <!-- CONFIGURACIÓN DE GEMINI API (SOLO LOCAL EN EL CELULAR) -->
             <div class="card" style="border-top: 3px solid var(--secundario);">
                 <h3>🤖 Escáner IA (Etiquetas y Foto al Plato)</h3>
@@ -1462,10 +1491,13 @@
     let PERFIL = { peso: 69.5, edad: 26, altura: 170 };
     let TMB_KCAL = 1633, BASE_KCAL = 1959, gastoActividadFisica = 0;
     let estrategiaActual = "0.85", aguaMl = 0, creatinaTomada = false;
+    let mapaDiasSemana = { 1: "alto", 2: "bajo", 3: "moderado", 4: "alto", 5: "bajo", 6: "alto", 0: "off" };
+    let tipoDiaHoy = mapaDiasSemana[new Date().getDay()] || "bajo";
     let fechaDiaActivo = obtenerFechaLocalISO(), filtroRegistroActual = "todas", migracionLegacyHecha = false;
 
     let misNotasRecetas = {}, misPlantillas = {}, historialDiario = [], registrosHoy = [], registrosAyer = [];
     let sesionesGymRecientes = [], ultimoPlatoIA = null, chartAdherencia = null, ultimoResultadoCoccion = 0;
+    let modoGraficoAdherencia = 'kcal';
     let favoritos = ["avena", "huevo", "pechuga_pollo_cocida", "arroz_blanco", "banana"];
 
     const metas = {
@@ -1768,10 +1800,12 @@
             }
         });
         renderizarHidratacion();
+        actualizarFaltantesComida();
     }
 
     function actualizarDashboard() {
-        const mult = parseFloat($('select-objetivo').value), mant = BASE_KCAL + gastoActividadFisica, dia = parseInt($('select-dia').value);
+        const mult = parseFloat($('select-objetivo').value), mant = BASE_KCAL + gastoActividadFisica;
+        const tipoDia = $('select-dia')?.value || tipoDiaHoy || 'bajo';
         let kcalObj = mant * mult, piso = false;
         if (mult < 1.0 && kcalObj < TMB_KCAL) { kcalObj = TMB_KCAL; piso = true; }
 
@@ -1779,25 +1813,82 @@
         metas.total.prot = Math.round(PERFIL.peso * 2.1);
         metas.total.fibra = Math.max(25, Math.min(38, Math.round((kcalObj / 1000) * 14)));
 
-        const esAlto = (dia === 1 || dia === 4 || dia === 6), esOff = (dia === 0);
-        metas.total.gras = Math.round(PERFIL.peso * (esAlto ? 0.80 : (esOff ? 0.95 : 0.90)));
+        const esAlto = (tipoDia === 'alto');
+        const esModerado = (tipoDia === 'moderado');
+        const esOff = (tipoDia === 'off');
+
+        metas.total.gras = Math.round(PERFIL.peso * (esAlto ? 0.80 : (esModerado ? 0.85 : (esOff ? 0.95 : 0.90))));
         metas.total.carb = Math.max(0, (metas.total.kcal - ((metas.total.prot * 4) + (metas.total.gras * 9))) / 4);
 
         const nomEst = { "1.1": "Volumen", "0.95": "Recomposición", "0.85": "Déficit -15%", "0.8": "Definición -20%" }[String(mult)] || "Custom";
-        $('txt-meta-info').innerText = `Gasto: ${Math.round(mant)} kcal (Base ${Math.round(BASE_KCAL)} + Act ${Math.round(gastoActividadFisica)}) • ${esAlto ? "Día Alto (Cancha)" : (esOff ? "Descanso OFF" : "Día Bajo/Mod.")} • Meta ${nomEst}: ${Math.round(metas.total.kcal)} kcal${piso ? " • Piso TMB protegido" : ""}`;
+        const tipoDiaTxt = esAlto ? "Día Alto" : (esModerado ? "Día Moderado" : (esOff ? "Descanso OFF" : "Día Bajo"));
+        $('txt-meta-info').innerText = `Gasto: ${Math.round(mant)} kcal (Base ${Math.round(BASE_KCAL)} + Act ${Math.round(gastoActividadFisica)}) • ${tipoDiaTxt} • Meta ${nomEst}: ${Math.round(metas.total.kcal)} kcal${piso ? " • Piso TMB protegido" : ""}`;
 
-        const rP = { desayuno: 0.24, almuerzo: 0.28, merienda: 0.20, cena: 0.28 };
-        const rG = esAlto ? { desayuno: 0.25, almuerzo: 0.28, merienda: 0.12, cena: 0.35 } : (esOff ? { desayuno: 0.30, almuerzo: 0.30, merienda: 0.15, cena: 0.25 } : { desayuno: 0.30, almuerzo: 0.28, merienda: 0.15, cena: 0.27 });
-        const rC = esAlto ? { desayuno: 0.22, almuerzo: 0.28, merienda: 0.25, cena: 0.25 } : (esOff ? { desayuno: 0.25, almuerzo: 0.35, merienda: 0.20, cena: 0.20 } : { desayuno: 0.25, almuerzo: 0.30, merienda: 0.25, cena: 0.20 });
+        const rP = esOff
+            ? { desayuno: 0.20, almuerzo: 0.28, merienda: 0.24, cena: 0.28 }
+            : { desayuno: 0.15, almuerzo: 0.29, merienda: 0.24, cena: 0.32 };
+
+        const rG = (esAlto || esModerado)
+            ? { desayuno: 0.20, almuerzo: 0.28, merienda: 0.12, cena: 0.40 }
+            : (esOff
+                ? { desayuno: 0.28, almuerzo: 0.30, merienda: 0.17, cena: 0.25 }
+                : { desayuno: 0.22, almuerzo: 0.28, merienda: 0.18, cena: 0.32 });
+
+        const rC = esAlto
+            ? { desayuno: 0.20, almuerzo: 0.28, merienda: 0.28, cena: 0.24 }
+            : (esModerado
+                ? { desayuno: 0.22, almuerzo: 0.28, merienda: 0.26, cena: 0.24 }
+                : (esOff
+                    ? { desayuno: 0.25, almuerzo: 0.35, merienda: 0.20, cena: 0.20 }
+                    : { desayuno: 0.28, almuerzo: 0.32, merienda: 0.18, cena: 0.22 }));
 
         ['desayuno', 'almuerzo', 'merienda', 'cena'].forEach(c => {
-            metas[c].prot = metas.total.prot * rP[c]; metas[c].gras = metas.total.gras * rG[c]; metas[c].carb = metas.total.carb * rC[c];
+            metas[c].prot = metas.total.prot * rP[c];
+            metas[c].gras = metas.total.gras * rG[c];
+            metas[c].carb = metas.total.carb * rC[c];
             metas[c].kcal = (metas[c].prot * 4) + (metas[c].carb * 4) + (metas[c].gras * 9);
         });
         renderizarUI();
     }
     window.actualizarDashboard = actualizarDashboard;
     window.cambiarEstrategia = () => { estrategiaActual = $('select-objetivo').value; actualizarDashboard(); if (nubeLista) guardarEnNube(); };
+    window.cambiarTipoDia = () => { tipoDiaHoy = $('select-dia').value; actualizarDashboard(); if (nubeLista) guardarEnNube(); };
+
+    function renderizarConfigSemana() {
+        const cont = $('grid-semana-tipo');
+        if (!cont) return;
+        const diasOrden = [
+            { id: 1, nom: "Lunes" }, { id: 2, nom: "Martes" }, { id: 3, nom: "Miércoles" },
+            { id: 4, nom: "Jueves" }, { id: 5, nom: "Viernes" }, { id: 6, nom: "Sábado" },
+            { id: 0, nom: "Domingo" }
+        ];
+        cont.innerHTML = '';
+        diasOrden.forEach(d => {
+            const val = mapaDiasSemana[d.id] || 'bajo';
+            cont.innerHTML += `
+                <div>
+                    <label style="margin-top:4px;">${d.nom}</label>
+                    <select id="cfg-dia-${d.id}" style="padding:9px 10px; font-size:13px;">
+                        <option value="alto" ${val === 'alto' ? 'selected' : ''}>🔥 Alto</option>
+                        <option value="moderado" ${val === 'moderado' ? 'selected' : ''}>🚴 Moderado</option>
+                        <option value="bajo" ${val === 'bajo' ? 'selected' : ''}>🚶 Bajo</option>
+                        <option value="off" ${val === 'off' ? 'selected' : ''}>🛋️ OFF</option>
+                    </select>
+                </div>`;
+        });
+    }
+
+    window.guardarSemanaTipo = function() {
+        [0, 1, 2, 3, 4, 5, 6].forEach(d => {
+            const el = $(`cfg-dia-${d}`);
+            if (el) mapaDiasSemana[d] = el.value;
+        });
+        tipoDiaHoy = mapaDiasSemana[new Date().getDay()] || 'bajo';
+        if ($('select-dia')) $('select-dia').value = tipoDiaHoy;
+        actualizarDashboard();
+        if (nubeLista) guardarEnNube();
+        mostrarToast("📅 Semana tipo guardada");
+    };
 
     function verificarCambioDeDia() {
         const hoyISO = obtenerFechaLocalISO(), banner = $('banner-cambio-dia');
@@ -1811,7 +1902,8 @@
             banner.classList.add('oculto');
             if (fechaDiaActivo !== hoyISO && !hayDatos) {
                 fechaDiaActivo = hoyISO;
-                if ($('select-dia')) $('select-dia').value = new Date().getDay().toString();
+                tipoDiaHoy = mapaDiasSemana[new Date().getDay()] || 'bajo';
+                if ($('select-dia')) $('select-dia').value = tipoDiaHoy;
                 actualizarDashboard();
             }
         }
@@ -1822,32 +1914,70 @@
     // =========================================================================
     // GRÁFICO DE ADHERENCIA SEMANAL (CHART.JS) + HISTORIAL 7 DÍAS
     // =========================================================================
+    window.cambiarModoGrafico = function(modo) {
+        modoGraficoAdherencia = modo;
+        $('btn-chart-kcal')?.classList.toggle('activo', modo === 'kcal');
+        $('btn-chart-prot')?.classList.toggle('activo', modo === 'prot');
+        renderizarHistorialSemanal();
+    };
+
     function renderizarHistorialSemanal() {
-        const contLista = $('lista-historial-diario'), elK = $('stat-prom-kcal'), elP = $('stat-prom-prot'), elD = $('stat-prom-diff'), canvas = $('chart-adherencia');
+        const contLista = $('lista-historial-diario'), elK = $('stat-prom-kcal'), elP = $('stat-prom-prot'), elD = $('stat-prom-diff'), elBal = $('stat-balance-real'), elKg = $('stat-balance-kg'), canvas = $('chart-adherencia');
         if (!contLista) return;
         const u7 = [...historialDiario].sort((a, b) => a.fecha - b.fecha).slice(-7);
         if (u7.length === 0) {
             elK.innerText = "--"; elP.innerText = "--"; elD.innerText = "--";
+            if (elBal) elBal.innerText = "--";
+            if (elKg) elKg.innerText = "";
             if (chartAdherencia) { chartAdherencia.destroy(); chartAdherencia = null; }
-            contLista.innerHTML = `<p style="font-size:12.5px; color:var(--texto-secundario); text-align:center; margin:4px 0;">Al cerrar cada día, verás aquí tu gráfico comparativo de calorías consumidas vs. meta.</p>`;
+            contLista.innerHTML = `<p style="font-size:12.5px; color:var(--texto-secundario); text-align:center; margin:4px 0;">Al cerrar cada día, verás aquí tu gráfico comparativo de calorías y proteínas.</p>`;
             return;
         }
         const promK = Math.round(u7.reduce((s, d) => s + (d.kcal || 0), 0) / u7.length);
-        const promM = Math.round(u7.reduce((s, d) => s + (d.metaKcal || 0), 0) / u7.length);
         const promP = Math.round(u7.reduce((s, d) => s + (d.prot || 0), 0) / u7.length);
-        const diffP = promK - promM;
-        elK.innerText = `${promK}`; elP.innerText = `${promP}g`;
-        elD.innerText = `${diffP > 0 ? '+' : ''}${diffP}`; elD.style.color = diffP <= 80 ? 'var(--exito)' : 'var(--alerta)';
+        const acumVsMeta = Math.round(u7.reduce((s, d) => s + ((d.kcal || 0) - (d.metaKcal || 0)), 0));
+        const acumReal = Math.round(u7.reduce((s, d) => {
+            const mantDia = d.mantenimiento || Math.round(BASE_KCAL + (d.gastoActividad || 0));
+            return s + ((d.kcal || 0) - mantDia);
+        }, 0));
+        const kgTeoricos = (acumReal / 7700).toFixed(2);
+
+        elK.innerText = `${promK}`;
+        elP.innerText = `${promP}g`;
+        elD.innerText = `${acumVsMeta > 0 ? '+' : ''}${acumVsMeta} kcal`;
+        elD.style.color = acumVsMeta <= (80 * u7.length) ? 'var(--exito)' : 'var(--alerta)';
+        if (elBal) {
+            elBal.innerText = `${acumReal > 0 ? '+' : ''}${acumReal} kcal`;
+            elBal.style.color = acumReal <= 0 ? 'var(--cian)' : 'var(--alerta)';
+        }
+        if (elKg) elKg.innerText = `≈ ${acumReal > 0 ? '+' : ''}${kgTeoricos} kg teóricos (${u7.length}d)`;
 
         if (canvas && typeof Chart !== 'undefined') {
             if (chartAdherencia) chartAdherencia.destroy();
+            const labels = u7.map(d => new Date(d.fecha).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' }));
+            const esProt = modoGraficoAdherencia === 'prot';
+            const metaProtDef = Math.round(PERFIL.peso * 2.1);
+
+            const datosLinea = esProt
+                ? u7.map(d => Math.round(d.metaProt || metaProtDef))
+                : u7.map(d => Math.round(d.metaKcal || 0));
+            const datosBarra = esProt
+                ? u7.map(d => Math.round(d.prot || 0))
+                : u7.map(d => Math.round(d.kcal || 0));
+            const coloresBarra = esProt
+                ? u7.map(d => {
+                    const m = d.metaProt || metaProtDef, p = d.prot || 0;
+                    return p >= m * 0.92 ? 'rgba(52,199,89,0.78)' : (p >= m * 0.80 ? 'rgba(255,159,10,0.78)' : 'rgba(255,69,58,0.78)');
+                })
+                : u7.map(d => ((d.kcal || 0) - (d.metaKcal || 0)) <= 80 ? 'rgba(52,199,89,0.78)' : (((d.kcal || 0) - (d.metaKcal || 0)) <= 250 ? 'rgba(255,159,10,0.78)' : 'rgba(255,69,58,0.78)'));
+
             chartAdherencia = new Chart(canvas.getContext('2d'), {
                 type: 'bar',
                 data: {
-                    labels: u7.map(d => new Date(d.fecha).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' })),
+                    labels,
                     datasets: [
-                        { type: 'line', label: 'Meta (kcal)', data: u7.map(d => Math.round(d.metaKcal || 0)), borderColor: '#32ADE6', borderWidth: 2, borderDash: [5, 4], pointBackgroundColor: '#32ADE6', pointRadius: 3.5, tension: 0.2, order: 1 },
-                        { type: 'bar', label: 'Consumido', data: u7.map(d => Math.round(d.kcal || 0)), backgroundColor: u7.map(d => ((d.kcal || 0) - (d.metaKcal || 0)) <= 80 ? 'rgba(52,199,89,0.78)' : (((d.kcal || 0) - (d.metaKcal || 0)) <= 250 ? 'rgba(255,159,10,0.78)' : 'rgba(255,69,58,0.78)')), borderRadius: 6, order: 2 }
+                        { type: 'line', label: esProt ? 'Meta Prot (g)' : 'Meta (kcal)', data: datosLinea, borderColor: esProt ? '#FF6B6B' : '#32ADE6', borderWidth: 2, borderDash: [5, 4], pointBackgroundColor: esProt ? '#FF6B6B' : '#32ADE6', pointRadius: 3.5, tension: 0.2, order: 1 },
+                        { type: 'bar', label: esProt ? 'Proteínas (g)' : 'Consumido (kcal)', data: datosBarra, backgroundColor: coloresBarra, borderRadius: 6, order: 2 }
                     ]
                 },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true, labels: { color: '#A1A1A6', font: { size: 11 } } } }, scales: { y: { beginAtZero: true, ticks: { color: '#A1A1A6' }, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { ticks: { color: '#A1A1A6' }, grid: { display: false } } } }
@@ -1887,7 +2017,7 @@
         const inp = $('input-alimento'), dd = $('dropdown-alimentos'), q = normalizarTexto(inp.value);
         const selKey = $('selected-alimento-key').value;
         if (selKey && (!baseAlimentos[selKey] || baseAlimentos[selKey].nombre !== inp.value)) {
-            $('selected-alimento-key').value = ''; $('preview-alimento-seleccionado').classList.add('oculto'); $('preview-porcion-actual').classList.add('oculto');
+            $('selected-alimento-key').value = ''; $('preview-alimento-seleccionado').classList.add('oculto'); $('preview-porcion-actual').classList.add('oculto'); $('barra-calc-inversa')?.classList.add('oculto');
         }
         const hits = obtenerClavesOrdenadas().filter(k => !q || normalizarTexto(baseAlimentos[k].nombre).includes(q)).slice(0, 25);
         dd.innerHTML = '';
@@ -1911,6 +2041,7 @@
         const kcal = Math.round(al.prot * 4 + al.carb * 4 + al.gras * 9);
         $('txt-preview-alimento').innerText = `${kcal} kcal ${al.ingredientes ? "por receta (100%)" : "c/100g"} • P:${Number(al.prot).toFixed(1)}g C:${Number(al.carb).toFixed(1)}g G:${Number(al.gras).toFixed(1)}g Fib:${Number(al.fibra || 0).toFixed(1)}g`;
         $('preview-alimento-seleccionado').classList.remove('oculto');
+        $('barra-calc-inversa')?.classList.remove('oculto');
         const bf = $('btn-toggle-fav-actual'), esFav = favoritos.includes(key);
         bf.classList.toggle('fav-on', esFav); bf.innerText = esFav ? '★' : '☆';
         $('val-peso-unidad-registro').value = al.pesoUnidad > 0 ? al.pesoUnidad : '';
@@ -1923,6 +2054,127 @@
     window.limpiarBuscadorAlimento = function() {
         $('input-alimento').value = ''; $('selected-alimento-key').value = ''; $('dropdown-alimentos').classList.remove('open');
         $('preview-alimento-seleccionado').classList.add('oculto'); $('preview-porcion-actual').classList.add('oculto');
+        $('barra-calc-inversa')?.classList.add('oculto');
+    };
+    function actualizarFaltantesComida() {
+        const lbl = $('txt-faltantes-comida');
+        const com = $('select-comida')?.value || 'desayuno';
+        if (!lbl || !metas[com] || !consumido[com]) return;
+
+        const fK = Math.round((metas[com].kcal || 0) - (consumido[com].kcal || 0));
+        const fP = Math.round((metas[com].prot || 0) - (consumido[com].prot || 0));
+        const fC = Math.round((metas[com].carb || 0) - (consumido[com].carb || 0));
+        const fG = Math.round((metas[com].gras || 0) - (consumido[com].gras || 0));
+        const leuAct = consumido[com].leu || 0;
+        const fLeu = Math.max(0, 2.5 - leuAct);
+        const fmt = (n, u) => n > 0 ? `${n}${u}` : (n === 0 ? `0${u} ✓` : `+${Math.abs(n)}${u}`);
+        const leuTxt = com === 'desayuno'
+            ? `Leu: ${leuAct.toFixed(1)}g (liviano)`
+            : (fLeu <= 0 ? `Leu: ${leuAct.toFixed(1)}g ✓` : `Falta Leu: ${fLeu.toFixed(1)}g`);
+
+        lbl.innerHTML = `<strong style="color:var(--cian);">Resta en ${com.toUpperCase()}:</strong> 🔥 ${fmt(fK, '')} kcal<br>P: <b>${fmt(fP, 'g')}</b> • C: <b>${fmt(fC, 'g')}</b> • G: <b>${fmt(fG, 'g')}</b> • <span style="color:#C5C3FF;">${leuTxt}</span>`;
+    }
+
+    window.alCambiarComidaRegistro = function() {
+        actualizarFaltantesComida();
+        if (ultimoPlatoIA) renderizarPreviewPlatoIA();
+    };
+
+    window.completarMacroConAlimento = function(macro) {
+        const key = $('selected-alimento-key').value || getAlimentoKey($('input-alimento').value);
+        if (!key || !baseAlimentos[key]) return alert("Primero elegí un alimento en el buscador.");
+        const al = baseAlimentos[key];
+        const com = $('select-comida').value;
+
+        const faltante = macro === 'leu'
+            ? (2.5 - (consumido[com].leu || 0))
+            : ((metas[com][macro] || 0) - (consumido[com][macro] || 0));
+
+        if (faltante <= 0.05) {
+            return mostrarToast(`✅ Ya alcanzaste ese objetivo en ${com}`);
+        }
+        const por100 = Number(al[macro]) || 0;
+        if (por100 <= 0.05) {
+            return mostrarToast(`⚠️ Este alimento casi no aporta ${macro === 'leu' ? 'leucina' : macro}`);
+        }
+
+        const gramosCalc = Math.max(1, Math.round((faltante / por100) * 100));
+        $('select-metodo').value = 'directo';
+        window.toggleMetodo();
+        $('val-gramos').value = gramosCalc;
+        actualizarPreviewPorcion();
+        const etiq = { prot: 'Proteína', carb: 'Carbos', gras: 'Grasas', leu: '2.5g Leucina' }[macro];
+        mostrarToast(`🎯 ${gramosCalc}g para completar ${etiq}`);
+    };
+
+    window.toggleAsistenteIA = function() {
+        $('panel-asistente-ia')?.classList.toggle('oculto');
+    };
+
+    window.pedirIdeasComidaIA = async function() {
+        const apiKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+        if (!apiKey) {
+            alert("Pegá tu API Key de Google AI Studio en 👤 Perfil → Escáner IA.");
+            window.switchTab('tab-perfil', document.querySelectorAll('.bottom-nav .nav-item')[3]);
+            return;
+        }
+        const com = $('select-comida').value;
+        const fP = Math.max(0, Math.round((metas[com].prot || 0) - (consumido[com].prot || 0)));
+        const fC = Math.max(0, Math.round((metas[com].carb || 0) - (consumido[com].carb || 0)));
+        const fG = Math.max(0, Math.round((metas[com].gras || 0) - (consumido[com].gras || 0)));
+        const fK = Math.max(0, Math.round((metas[com].kcal || 0) - (consumido[com].kcal || 0)));
+        const fLeu = Math.max(0, +(2.5 - (consumido[com].leu || 0)).toFixed(2));
+        const extra = $('input-extra-asistente')?.value.trim() || '';
+
+        const resBox = $('resultado-asistente-ia');
+        resBox.classList.remove('oculto');
+        resBox.innerHTML = `<span style="color:var(--texto-secundario);">🤖 Armando 2 ideas para tu ${com}...</span>`;
+
+        const listaDisponibles = obtenerClavesOrdenadas()
+            .filter(k => !baseAlimentos[k].ingredientes)
+            .slice(0, 35)
+            .map(k => baseAlimentos[k].nombre)
+            .join(', ');
+
+        const notaLeu = com === 'desayuno'
+            ? 'Es el desayuno previo a entrenar fuerza: priorizá digestión liviana, NO hace falta forzar 2.5g de leucina.'
+            : `Buscá cubrir al menos ${fLeu}g de leucina restante para alcanzar el umbral anabólico de 2.5g en esta comida.`;
+
+        const prompt = `Sos nutricionista deportivo en Argentina. Necesito 2 opciones prácticas y realistas para completar mi ${com}.
+Macros restantes a cubrir: ${fK} kcal, ${fP}g proteína, ${fC}g carbohidratos, ${fG}g grasas.
+${notaLeu}
+${extra ? `El usuario aclaró que tiene/quiere usar: "${extra}".` : ''}
+Alimentos habituales del usuario: ${listaDisponibles}.
+Devolvé SOLO JSON válido con esta estructura exacta:
+{
+  "opciones": [
+    {
+      "titulo": "Nombre corto del plato/combinación",
+      "ingredientes": [{"nombre": "Alimento", "gramos": 100}],
+      "kcal": 450, "prot": 35, "carb": 45, "gras": 12, "leu": 2.9,
+      "tip": "Nota breve de armado (1 línea)"
+    }
+  ]
+}`;
+
+        try {
+            const data = await llamarGeminiJSON(apiKey, prompt);
+            if (!data?.opciones?.length) throw new Error("No se recibieron sugerencias.");
+            resBox.innerHTML = data.opciones.slice(0, 2).map((op, i) => `
+                <div style="background:rgba(0,0,0,0.32); border:1px solid rgba(94,92,230,0.4); border-radius:12px; padding:10px 12px; margin-bottom:8px;">
+                    <strong style="color:#C5C3FF; display:block; margin-bottom:4px;">${i + 1}. ${escaparHtml(op.titulo)}</strong>
+                    <div style="font-size:11px; color:var(--exito); font-weight:700; margin-bottom:6px;">
+                        🔥 ${Math.round(op.kcal || 0)} kcal • P:${Math.round(op.prot || 0)}g C:${Math.round(op.carb || 0)}g G:${Math.round(op.gras || 0)}g • Leu:${Number(op.leu || 0).toFixed(1)}g
+                    </div>
+                    <ul style="margin:0 0 6px 0; padding-left:16px; font-size:12px; color:var(--texto);">
+                        ${(op.ingredientes || []).map(ing => `<li><b>${Math.round(ing.gramos || 0)}g</b> ${escaparHtml(ing.nombre)}</li>`).join('')}
+                    </ul>
+                    ${op.tip ? `<span style="font-size:11px; color:var(--texto-secundario); font-style:italic;">💡 ${escaparHtml(op.tip)}</span>` : ''}
+                </div>
+            `).join('');
+        } catch (err) {
+            resBox.innerHTML = `<span style="color:var(--peligro);">❌ Error: ${escaparHtml(err.message)}</span>`;
+        }
     };
 
     window.toggleMetodo = function() {
@@ -2343,30 +2595,37 @@
         });
     }
 
-    async function llamarGeminiJSON(apiKey, prompt, base64, mimeType) {
-    const guard = localStorage.getItem(GEMINI_MODEL_STORAGE) || '';
-    const obsoletos = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
-    const pref = (!guard || obsoletos.includes(guard)) ? 'gemini-3.8-flash' : guard;
-    const mods = [pref, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter((v, i, a) => a.indexOf(v) === i);
-    let lastErr = null;
-    for (const m of mods) {
-        try {
-            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64 } }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } })
-            });
-            const j = await resp.json();
-            if (!resp.ok) { const e = new Error(j?.error?.message || `HTTP ${resp.status}`); e.status = resp.status; throw e; }
-            return JSON.parse((j?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim());
-        } catch (e) {
-            lastErr = e;
-            const msg = String(e.message).toLowerCase();
-            if (e.status === 404 || msg.includes('not found') || msg.includes('no longer available')) continue;
-            throw e;
+    async function llamarGeminiJSON(apiKey, prompt, base64 = null, mimeType = null) {
+        const guard = localStorage.getItem(GEMINI_MODEL_STORAGE) || '';
+        const obsoletos = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+        const pref = (!guard || obsoletos.includes(guard)) ? 'gemini-3.8-flash' : guard;
+        const mods = [pref, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter((v, i, a) => a.indexOf(v) === i);
+        const parts = [{ text: prompt }];
+        if (base64 && mimeType) parts.push({ inline_data: { mime_type: mimeType, data: base64 } });
+        let lastErr = null;
+        for (const m of mods) {
+            for (let intento = 0; intento < 2; intento++) {
+                try {
+                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } })
+                    });
+                    const j = await resp.json();
+                    if (!resp.ok) { const e = new Error(j?.error?.message || `HTTP ${resp.status}`); e.status = resp.status; throw e; }
+                    return JSON.parse((j?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim());
+                } catch (e) {
+                    lastErr = e;
+                    const msg = String(e.message).toLowerCase();
+                    const saturado = e.status === 503 || e.status === 429 || msg.includes('high demand') || msg.includes('overloaded');
+                    const noDisponible = e.status === 404 || msg.includes('not found') || msg.includes('no longer available');
+                    if (saturado && intento === 0) { await new Promise(r => setTimeout(r, 1500)); continue; }
+                    if (saturado || noDisponible) break;
+                    throw e;
+                }
+            }
         }
+        throw lastErr || new Error("No se pudo conectar con Gemini.");
     }
-    throw lastErr || new Error("No se pudo conectar con Gemini.");
-}
 
     window.escanearEtiquetaConIA = async function(inputFile) {
         const file = inputFile.files?.[0]; inputFile.value = ''; if (!file) return;
@@ -2391,6 +2650,72 @@
         } catch (err) { st.innerHTML = `<span style="color:var(--peligro);">❌ Error: ${escaparHtml(err.message)}</span>`; }
     };
 
+    function renderizarPreviewPlatoIA() {
+        const resBox = $('resultado-ia-plato');
+        if (!resBox || !ultimoPlatoIA) return;
+        if (!ultimoPlatoIA.items.length) { window.descartarPlatoIA(); return; }
+
+        let tK = 0, tP = 0, tC = 0, tG = 0, tF = 0;
+        const rowsHtml = ultimoPlatoIA.items.map((it, idx) => {
+            const k = it.prot * 4 + it.carb * 4 + it.gras * 9;
+            tP += it.prot; tC += it.carb; tG += it.gras; tF += it.fibra; tK += k;
+            return `
+                <div style="display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.04); padding:7px 8px; border-radius:10px; margin-bottom:6px;">
+                    <input type="number" value="${Math.round(it.gramos)}" min="0" step="5" style="width:68px; margin:0; padding:6px 4px; text-align:center; font-size:13px; font-weight:700;" oninput="actualizarGramosItemPlatoIA(${idx}, this.value)">
+                    <span style="font-size:11px; color:var(--texto-secundario);">g</span>
+                    <div style="flex:1; min-width:0;">
+                        <strong style="font-size:12.5px; color:var(--texto); display:block;">${escaparHtml(it.nombre)}</strong>
+                        <span id="ia-plato-item-info-${idx}" style="font-size:11px; color:var(--texto-secundario);">${Math.round(k)} kcal • P:${it.prot.toFixed(1)} C:${it.carb.toFixed(1)} G:${it.gras.toFixed(1)}</span>
+                    </div>
+                    <button type="button" class="btn-icon-sm del" style="width:28px; height:28px; min-width:28px; font-size:11px;" onclick="quitarItemPlatoIA(${idx})">✖</button>
+                </div>`;
+        }).join('');
+
+        resBox.innerHTML = `
+            <div id="ia-plato-totales" style="font-size:12.5px; color:var(--exito); font-weight:800; margin-bottom:8px;">
+                Total: 🔥 ${Math.round(tK)} kcal • P:${tP.toFixed(1)}g C:${tC.toFixed(1)}g G:${tG.toFixed(1)}g Fib:${tF.toFixed(1)}g
+            </div>
+            <span style="font-size:11px; color:var(--texto-secundario); display:block; margin-bottom:6px;">✏️ Podés corregir los gramos antes de cargar:</span>
+            ${rowsHtml}
+            ${ultimoPlatoIA.nota ? `<p style="font-size:11.5px; color:var(--texto-secundario); margin:6px 0 10px 0; font-style:italic;">ℹ️ ${escaparHtml(ultimoPlatoIA.nota)}</p>` : ''}
+            <div style="display:flex; gap:8px; margin-top:8px;">
+                <button type="button" class="btn" style="margin-top:0; padding:10px; font-size:12.5px; flex:1.6;" onclick="confirmarPlatoIA()">✅ Cargar en ${$('select-comida').value.toUpperCase()}</button>
+                <button type="button" class="btn btn-secundario" style="margin-top:0; padding:10px; font-size:12px; flex:1;" onclick="descartarPlatoIA()">Cancelar</button>
+            </div>`;
+        resBox.classList.remove('oculto');
+    }
+
+    window.actualizarGramosItemPlatoIA = function(idx, val) {
+        if (!ultimoPlatoIA?.items?.[idx]) return;
+        const it = ultimoPlatoIA.items[idx];
+        const g = Math.max(0, parseFloat(val) || 0);
+        const r = g / it.baseGramos;
+        it.gramos = g;
+        it.prot = it.baseProt * r;
+        it.carb = it.baseCarb * r;
+        it.gras = it.baseGras * r;
+        it.fibra = it.baseFibra * r;
+        it.leu = it.baseLeu * r;
+
+        const kItem = it.prot * 4 + it.carb * 4 + it.gras * 9;
+        const lblItem = $(`ia-plato-item-info-${idx}`);
+        if (lblItem) lblItem.innerText = `${Math.round(kItem)} kcal • P:${it.prot.toFixed(1)} C:${it.carb.toFixed(1)} G:${it.gras.toFixed(1)}`;
+
+        let tK = 0, tP = 0, tC = 0, tG = 0, tF = 0;
+        ultimoPlatoIA.items.forEach(x => {
+            tP += x.prot; tC += x.carb; tG += x.gras; tF += x.fibra;
+            tK += x.prot * 4 + x.carb * 4 + x.gras * 9;
+        });
+        const lblTot = $('ia-plato-totales');
+        if (lblTot) lblTot.innerText = `Total: 🔥 ${Math.round(tK)} kcal • P:${tP.toFixed(1)}g C:${tC.toFixed(1)}g G:${tG.toFixed(1)}g Fib:${tF.toFixed(1)}g`;
+    };
+
+    window.quitarItemPlatoIA = function(idx) {
+        if (!ultimoPlatoIA?.items) return;
+        ultimoPlatoIA.items.splice(idx, 1);
+        renderizarPreviewPlatoIA();
+    };
+
     window.analizarPlatoConIA = async function(inputFile) {
         const file = inputFile.files?.[0]; inputFile.value = ''; if (!file) return;
         const apiKey = localStorage.getItem(GEMINI_KEY_STORAGE);
@@ -2403,27 +2728,31 @@
             const prompt = `Sos nutricionista deportivo en Argentina. Analizá esta foto de una comida servida. ${ctx ? `Aclaración: "${ctx}".` : ''} Identificá cada componente, estimá gramos realistas y macros TOTALES de la porción servida. Devolvé SOLO JSON válido: {"titulo_plato":"texto","nota":"texto breve","items":[{"nombre":"texto","gramos":entero,"prot":num,"carb":num,"gras":num,"fibra":num,"ig":entero,"leu":num}]}`;
             const r = await llamarGeminiJSON(apiKey, prompt, img.base64, img.mimeType);
             if (!r?.items?.length) throw new Error("No se identificaron alimentos.");
-            ultimoPlatoIA = r;
-            let tK = 0, tP = 0, tC = 0, tG = 0, tF = 0, li = '';
-            r.items.forEach(it => {
-                const p = +it.prot || 0, c = +it.carb || 0, g = +it.gras || 0, f = +it.fibra || 0, k = p * 4 + c * 4 + g * 9;
-                tP += p; tC += c; tG += g; tF += f; tK += k;
-                li += `<li style="margin-bottom:5px;"><strong>${Math.round(it.gramos || 0)}g ${escaparHtml(it.nombre)}</strong> — ${Math.round(k)} kcal <span style="color:var(--texto-secundario);">(P:${p.toFixed(1)} C:${c.toFixed(1)} G:${g.toFixed(1)})</span></li>`;
-            });
-            st.innerHTML = `<img src="${img.dataUrl}" class="ia-thumb"><span style="color:var(--exito);">✅ Plato: <b>${escaparHtml(r.titulo_plato || 'Comida')}</b></span>`;
-            resBox.innerHTML = `<div style="font-size:12.5px;color:var(--exito);font-weight:800;margin-bottom:6px;">Total: 🔥 ${Math.round(tK)} kcal • P:${tP.toFixed(1)}g C:${tC.toFixed(1)}g G:${tG.toFixed(1)}g Fib:${tF.toFixed(1)}g</div><ul style="margin:6px 0 10px 0;padding-left:18px;font-size:12.5px;color:var(--texto);">${li}</ul>${r.nota ? `<p style="font-size:11.5px;color:var(--texto-secundario);margin:0 0 10px 0;font-style:italic;">ℹ️ ${escaparHtml(r.nota)}</p>` : ''}<div style="display:flex;gap:8px;"><button type="button" class="btn" style="margin-top:0;padding:10px;font-size:12.5px;flex:1.6;" onclick="confirmarPlatoIA()">✅ Cargar en ${$('select-comida').value.toUpperCase()}</button><button type="button" class="btn btn-secundario" style="margin-top:0;padding:10px;font-size:12px;flex:1;" onclick="descartarPlatoIA()">Cancelar</button></div>`;
-            resBox.classList.remove('oculto'); mostrarToast("🍽️ Plato analizado con IA");
+
+            ultimoPlatoIA = {
+                titulo_plato: r.titulo_plato || 'Comida',
+                nota: r.nota || '',
+                items: r.items.map(it => {
+                    const bg = Math.max(1, Math.round(+it.gramos || 100));
+                    const p = +it.prot || 0, c = +it.carb || 0, g = +it.gras || 0, f = +it.fibra || 0, l = +it.leu || p * 0.08;
+                    return { nombre: it.nombre || 'Alimento', baseGramos: bg, baseProt: p, baseCarb: c, baseGras: g, baseFibra: f, baseLeu: l, ig: Math.round(+it.ig || 0), gramos: bg, prot: p, carb: c, gras: g, fibra: f, leu: l };
+                })
+            };
+            st.innerHTML = `<img src="${img.dataUrl}" class="ia-thumb"><span style="color:var(--exito);">✅ Plato: <b>${escaparHtml(ultimoPlatoIA.titulo_plato)}</b></span>`;
+            renderizarPreviewPlatoIA();
+            mostrarToast("🍽️ Plato analizado con IA");
         } catch (err) { st.innerHTML = `<span style="color:var(--peligro);">❌ Error: ${escaparHtml(err.message)}</span>`; }
     };
 
     window.confirmarPlatoIA = function() {
         if (!nubeLista) return alert("⏳ Esperá un instante a que carguen tus datos.");
-        if (!ultimoPlatoIA?.items?.length) return;
+        const validos = (ultimoPlatoIA?.items || []).filter(it => it.gramos > 0);
+        if (!validos.length) return alert("Dejá al menos un alimento con gramos mayores a 0.");
         const com = $('select-comida').value; let tK = 0;
-        ultimoPlatoIA.items.forEach((it, idx) => {
-            const p = +it.prot || 0, c = +it.carb || 0, g = +it.gras || 0, f = +it.fibra || 0, k = p * 4 + c * 4 + g * 9, ig = Math.round(+it.ig || 0);
+        validos.forEach((it, idx) => {
+            const k = it.prot * 4 + it.carb * 4 + it.gras * 9;
             tK += k;
-            registrosHoy.unshift({ id: 'ia_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 1000), tipo: 'alimento', esFotoIA: true, comida: com, alimentoKey: '', nombre: `${it.nombre} (IA)`, gramos: Math.max(1, Math.round(+it.gramos || 100)), kcal: k, prot: p, carb: c, gras: g, fibra: f, cg: (ig * c) / 100, leu: +it.leu || p * 0.08, ig, hora: Date.now() });
+            registrosHoy.unshift({ id: 'ia_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 1000), tipo: 'alimento', esFotoIA: true, comida: com, alimentoKey: '', nombre: `${it.nombre} (IA)`, gramos: Math.round(it.gramos), kcal: k, prot: it.prot, carb: it.carb, gras: it.gras, fibra: it.fibra, cg: (it.ig * it.carb) / 100, leu: it.leu, ig: it.ig, hora: Date.now() });
         });
         window.descartarPlatoIA(); $('input-contexto-plato').value = '';
         recalcularTotalesDesdeRegistros(); renderizarRegistrosHoy(); actualizarDashboard(); guardarEnNube();
@@ -2586,7 +2915,7 @@
         if (hay) {
             const ts = (desdeAuto && fechaDiaActivo) ? new Date(`${fechaDiaActivo}T12:00:00`).getTime() : Date.now();
             const fStr = new Date(ts).toLocaleDateString('es-AR');
-            const res = { fecha: ts, kcal: Math.round(consumido.total.kcal), metaKcal: Math.round(metas.total.kcal), prot: Math.round(consumido.total.prot), carb: Math.round(consumido.total.carb), gras: Math.round(consumido.total.gras), fibra: Math.round(consumido.total.fibra || 0), gastoActividad: Math.round(gastoActividadFisica), aguaMl, creatina: creatinaTomada };
+            const res = { fecha: ts, kcal: Math.round(consumido.total.kcal), metaKcal: Math.round(metas.total.kcal), metaProt: Math.round(metas.total.prot), mantenimiento: Math.round(BASE_KCAL + gastoActividadFisica), prot: Math.round(consumido.total.prot), carb: Math.round(consumido.total.carb), gras: Math.round(consumido.total.gras), fibra: Math.round(consumido.total.fibra || 0), gastoActividad: Math.round(gastoActividadFisica), aguaMl, creatina: creatinaTomada };
             const idx = historialDiario.findIndex(d => new Date(d.fecha).toLocaleDateString('es-AR') === fStr);
             if (idx >= 0) historialDiario[idx] = res; else historialDiario.push(res);
             if (historialDiario.length > 90) historialDiario = historialDiario.slice(-90);
@@ -2594,7 +2923,8 @@
             if (soloAl.length) registrosAyer = JSON.parse(JSON.stringify(soloAl));
         }
         registrosHoy = []; aguaMl = 0; creatinaTomada = false; fechaDiaActivo = obtenerFechaLocalISO(); avisoCambioDiaIgnorado = false;
-        if ($('select-dia')) $('select-dia').value = new Date().getDay().toString();
+        tipoDiaHoy = mapaDiasSemana[new Date().getDay()] || 'bajo';
+        if ($('select-dia')) $('select-dia').value = tipoDiaHoy;
         $('banner-cambio-dia').classList.add('oculto');
         recalcularTotalesDesdeRegistros(); renderizarRegistrosHoy(); renderizarSesionesGymHoy(); actualizarDashboard(); renderizarHistorialSemanal(); guardarEnNube();
         mostrarToast("📅 Día archivado y reiniciado");
@@ -2625,7 +2955,7 @@
     function guardarEnNube(forzar = false) {
         if (!currentUser || !macrosDocRef) return;
         if (!nubeLista && !forzar) return alert("⏳ Esperá a que terminen de cargar tus datos.");
-        const payload = { baseAlimentos, misRutinas, consumido, misNotasRecetas, misPlantillas, gastoActividadFisica, PERFIL, estrategiaActual, historialDiario, registrosHoy, registrosAyer, favoritos, aguaMl, creatinaTomada, fechaDiaActivo, migracionLegacyHecha, ultimaActualizacion: Date.now() };
+        const payload = { baseAlimentos, mapaDiasSemana, tipoDiaHoy, misRutinas, consumido, misNotasRecetas, misPlantillas, gastoActividadFisica, PERFIL, estrategiaActual, historialDiario, registrosHoy, registrosAyer, favoritos, aguaMl, creatinaTomada, fechaDiaActivo, migracionLegacyHecha, ultimaActualizacion: Date.now() };
         try { localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(payload)); } catch (e) {}
         setEstadoSync(navigator.onLine ? 'saving' : 'offline', navigator.onLine ? '🟡 Guardando...' : '🟠 Guardado offline');
         setDoc(macrosDocRef, payload).then(() => setEstadoSync('ok', '🟢 Sincronizado')).catch(err => {
@@ -2734,6 +3064,10 @@
                     estrategiaActual = String(d.estrategiaActual);
                     if ([...$('select-objetivo').options].some(o => o.value === estrategiaActual)) $('select-objetivo').value = estrategiaActual;
                 }
+                if (d.mapaDiasSemana) mapaDiasSemana = { ...mapaDiasSemana, ...d.mapaDiasSemana };
+                tipoDiaHoy = d.tipoDiaHoy || mapaDiasSemana[new Date().getDay()] || 'bajo';
+                if ($('select-dia')) $('select-dia').value = tipoDiaHoy;
+                renderizarConfigSemana();
 
                 recalcularTotalesDesdeRegistros(); calcularGastoBase();
                 $('input-peso').value = PERFIL.peso; $('input-altura').value = PERFIL.altura; $('input-edad').value = PERFIL.edad;
@@ -2753,7 +3087,9 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-        if ($('select-dia')) $('select-dia').value = new Date().getDay().toString();
+        tipoDiaHoy = mapaDiasSemana[new Date().getDay()] || 'bajo';
+        if ($('select-dia')) $('select-dia').value = tipoDiaHoy;
+        renderizarConfigSemana();
         calcularGastoBase(); cargarConfigIA(); poblarSelectRutinasFuerza();
         window.agregarFilaCombo(); window.agregarFilaPlantilla();
     });
@@ -2778,6 +3114,7 @@
         if (!$('modal-editar-registro')?.classList.contains('oculto')) { window.cerrarModalEditarRegistro(); activarEscudoAtras(true); return; }
         if ($('dropdown-alimentos')?.classList.contains('open')) { $('dropdown-alimentos').classList.remove('open'); activarEscudoAtras(true); return; }
         if (!$('panel-conversor-coccion')?.classList.contains('oculto')) { $('panel-conversor-coccion').classList.add('oculto'); activarEscudoAtras(true); return; }
+        if (!$('panel-asistente-ia')?.classList.contains('oculto')) { $('panel-asistente-ia').classList.add('oculto'); activarEscudoAtras(true); return; }
         if (!$('app-principal')?.classList.contains('oculto') && !$('tab-resumen')?.classList.contains('active')) {
             window.switchTab('tab-resumen', document.querySelectorAll('.bottom-nav .nav-item')[0]);
             activarEscudoAtras(true); return;
